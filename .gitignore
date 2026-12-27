@@ -1,0 +1,28 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local data and dev databases
+*.db
+*.sqlite3
+data/
+certs/
+*.key
+*.crt
+*.pem
+
+# Generated protobuf files (kept out of root noise, regenerated in build/tests)
+# Note: generated stubs inside services are committed or generated at build time
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
+.env.local
