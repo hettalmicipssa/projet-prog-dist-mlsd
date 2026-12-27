@@ -1,0 +1,150 @@
+name: CI/CD - Tests, Security Scan & Docker Hub
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests unitaires et gRPC
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generer les stubs Protobuf
+        run: |
+          python -m pip install --upgrade pip
+          pip install grpcio==1.68.1 grpcio-tools==1.68.1 protobuf==5.29.1
+          python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. proto/evaluation.proto
+
+      - name: Tests eval-service (scikit-learn + serveur gRPC)
+        run: |
+          pip install -r services/eval-service/requirements.txt
+          PYTHONPATH=".:services/eval-service" pytest -v services/eval-service/tests
+
+      - name: Tests dataset-api (REST + client gRPC + stockage)
+        run: |
+          pip install -r services/dataset-api/requirements.txt
+          PYTHONPATH=".:services/dataset-api" pytest -v services/dataset-api/tests
+
+      - name: Tests alert-service (consumer Redis + seuils alertes)
+        run: |
+          pip install -r services/alert-service/requirements.txt
+          PYTHONPATH="services/alert-service" pytest -v services/alert-service/tests
+
+  security-scan-k8s:
+    name: Audit securite manifests Kubernetes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Valider Kustomize (base + overlay GKE)
+        run: |
+          kubectl kustomize k8s/base > /tmp/rendered-base.yaml
+          kubectl kustomize k8s/overlays/gke > /tmp/rendered-gke.yaml
+          wc -l /tmp/rendered-base.yaml /tmp/rendered-gke.yaml
+
+      - name: Trivy scan manifests Kubernetes
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: k8s/base
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Kubescape scan framework NSA
+        run: |
+          curl -s https://raw.githubusercontent.com/kubescape/kubescape/master/install.sh | /bin/bash
+          ~/.kubescape/bin/kubescape scan framework nsa k8s/base || true
+
+  build-scan-push:
+    name: Build, Trivy Scan & Push Docker Hub
+    needs: [test, security-scan-k8s]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - dataset-api
+          - eval-service
+          - alert-service
+          - web-ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Calculer les tags d'image
+        id: meta
+        env:
+          DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOK: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          USER_PREFIX="${DOCKERHUB_USER:-local}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            RELEASE_TAG="${GITHUB_REF#refs/tags/}"
+          else
+            RELEASE_TAG="v1.0.0"
+          fi
+          echo "repo=${USER_PREFIX}/mlbench-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "sha_tag=sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          if [ -n "${DOCKERHUB_USER}" ] && [ -n "${DOCKERHUB_TOK}" ]; then
+            echo "can_push=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "can_push=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build image locale pour scan Trivy
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/${{ matrix.service }}/Dockerfile
+          load: true
+          tags: ${{ steps.meta.outputs.repo }}:${{ steps.meta.outputs.release_tag }}
+
+      - name: Scan CVEs Trivy sur l'image construite
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.meta.outputs.repo }}:${{ steps.meta.outputs.release_tag }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Login Docker Hub
+        if: steps.meta.outputs.can_push == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push vers Docker Hub (tags versionnes)
+        if: steps.meta.outputs.can_push == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/${{ matrix.service }}/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.repo }}:${{ steps.meta.outputs.release_tag }}
+            ${{ steps.meta.outputs.repo }}:${{ steps.meta.outputs.sha_tag }}
+            ${{ steps.meta.outputs.repo }}:latest

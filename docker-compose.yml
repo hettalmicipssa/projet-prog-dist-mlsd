@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_DB: mlbench
+      POSTGRES_USER: mlbench
+      POSTGRES_PASSWORD: mlbench_dev_password
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mlbench -d mlbench"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  eval-service:
+    build:
+      context: .
+      dockerfile: services/eval-service/Dockerfile
+    environment:
+      GRPC_PORT: "50051"
+      HEALTH_PORT: "8081"
+
+  dataset-api:
+    build:
+      context: .
+      dockerfile: services/dataset-api/Dockerfile
+    environment:
+      DATA_DIR: /data
+      DATABASE_URL: postgresql+psycopg://mlbench:mlbench_dev_password@postgres:5432/mlbench
+      EVAL_GRPC_TARGET: eval-service:50051
+      REDIS_URL: redis://redis:6379/0
+      REDIS_EVENT_QUEUE: mlbench:events
+    volumes:
+      - mlbench_files:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      eval-service:
+        condition: service_started
+
+  alert-service:
+    build:
+      context: .
+      dockerfile: services/alert-service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://mlbench:mlbench_dev_password@postgres:5432/mlbench
+      REDIS_URL: redis://redis:6379/0
+      REDIS_EVENT_QUEUE: mlbench:events
+      SCORE_THRESHOLD: "0.78"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web-ui:
+    build:
+      context: .
+      dockerfile: services/web-ui/Dockerfile
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./services/web-ui/nginx-compose.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - dataset-api
+      - alert-service
+
+volumes:
+  pg_data:
+  mlbench_files:

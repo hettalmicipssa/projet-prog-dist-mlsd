@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+images:
+  - name: mlbench-dataset-api
+    newName: hettalmicipssa/mlbench-dataset-api
+    newTag: v1.0.0
+  - name: mlbench-eval-service
+    newName: hettalmicipssa/mlbench-eval-service
+    newTag: v1.0.0
+  - name: mlbench-alert-service
+    newName: hettalmicipssa/mlbench-alert-service
+    newTag: v1.0.0
+  - name: mlbench-web-ui
+    newName: hettalmicipssa/mlbench-web-ui
+    newTag: v1.0.0
