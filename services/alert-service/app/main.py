@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.consumer import RedisEventWorker
-from app.database import Base, engine, get_db
+from app.database import Base, engine, get_db, wait_for_db
 from app.models import AuditEvent
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -22,6 +22,7 @@ worker = RedisEventWorker()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    wait_for_db()
     Base.metadata.create_all(bind=engine)
     worker.start()
     yield

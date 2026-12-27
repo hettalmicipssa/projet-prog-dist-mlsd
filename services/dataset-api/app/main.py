@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app import events, grpc_client
 from app.config import settings
-from app.database import Base, engine, get_db
+from app.database import Base, engine, get_db, wait_for_db
 from app.models import Dataset, Evaluation
 from app.sample_data import get_sample_datasets
 from app.schemas import AlgorithmOut, DatasetOut, DatasetPreview, EvaluationCreate, EvaluationOut
@@ -28,6 +28,7 @@ from app.storage import (
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     ensure_dirs(settings.data_dir)
+    wait_for_db()
     Base.metadata.create_all(bind=engine)
     yield
 

@@ -1,8 +1,14 @@
-from sqlalchemy import create_engine
+import logging
+import time
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.config import settings
+
+logger = logging.getLogger("alert-service.db")
 
 
 def normalize_db_url(url: str) -> str:
@@ -27,6 +33,21 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 class Base(DeclarativeBase):
     pass
+
+
+def wait_for_db(retries: int = 15, delay: float = 2.0) -> None:
+    if str(engine.url).startswith("sqlite"):
+        return
+    for attempt in range(1, retries + 1):
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            return
+        except OperationalError as exc:
+            logger.warning("PostgreSQL non pret (tentative %d/%d): %s", attempt, retries, exc)
+            if attempt == retries:
+                raise
+            time.sleep(delay)
 
 
 def get_db():

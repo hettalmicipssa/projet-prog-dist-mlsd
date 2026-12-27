@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MLBench — Evaluation de modeles ML</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">ML</span>
+        <div>
+          <h1>MLBench</h1>
+          <p class="subtitle">Gestion de datasets et evaluation de modeles en microservices</p>
+        </div>
+      </div>
+      <div class="service-pills" id="service-status">
+        <span class="pill pill-muted" id="pill-api">dataset-api : ...</span>
+        <span class="pill pill-muted" id="pill-grpc">eval-service gRPC : ...</span>
+        <span class="pill pill-muted" id="pill-events">alert-service / Redis : ...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <article class="kpi-card">
+        <span class="kpi-label">Datasets enregistres</span>
+        <strong class="kpi-value" id="kpi-datasets">0</strong>
+        <span class="kpi-hint">PostgreSQL + PVC /data</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Evaluations gRPC</span>
+        <strong class="kpi-value" id="kpi-evals">0</strong>
+        <span class="kpi-hint">scikit-learn sur eval-service</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Meilleur score</span>
+        <strong class="kpi-value" id="kpi-best">--</strong>
+        <span class="kpi-hint" id="kpi-best-algo">Aucun run</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Alertes sous seuil</span>
+        <strong class="kpi-value kpi-alert" id="kpi-alerts">0</strong>
+        <span class="kpi-hint" id="kpi-threshold">Seuil Redis : 0.78</span>
+      </article>
+    </section>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="datasets" type="button">1. Datasets (REST + PVC)</button>
+      <button class="tab" data-tab="evaluations" type="button">2. Evaluations (gRPC)</button>
+      <button class="tab" data-tab="events" type="button">3. Evenements & Alertes (Redis)</button>
+    </nav>
+
+    <section class="tab-panel active" id="panel-datasets">
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <h2>Importer un dataset CSV</h2>
+            <button id="btn-seed" class="btn btn-secondary" type="button">Charger datasets exemples</button>
+          </div>
+          <form id="upload-form" class="form-stack">
+            <div class="field">
+              <label for="ds-name">Nom du dataset</label>
+              <input id="ds-name" name="name" type="text" required placeholder="ex: credit_scoring_v1" />
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="ds-task">Type de tache</label>
+                <select id="ds-task" name="task_type">
+                  <option value="classification">Classification</option>
+                  <option value="regression">Regression</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ds-target">Colonne cible</label>
+                <input id="ds-target" name="target_column" type="text" required placeholder="ex: target" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="ds-desc">Description</label>
+              <input id="ds-desc" name="description" type="text" placeholder="Optionnel" />
+            </div>
+            <div class="field">
+              <label for="ds-file">Fichier CSV (UTF-8, min 10 lignes)</label>
+              <input id="ds-file" name="file" type="file" accept=".csv,text/csv" required />
+            </div>
+            <button class="btn btn-primary" type="submit">Enregistrer le dataset</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Datasets disponibles</h2>
+            <button id="btn-refresh-datasets" class="btn btn-ghost" type="button">Actualiser</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nom</th>
+                  <th>Tache</th>
+                  <th>Cible</th>
+                  <th>Dimensions</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="datasets-tbody">
+                <tr><td colspan="5" class="empty">Chargement...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card hidden" id="preview-card">
+        <div class="card-header">
+          <h2 id="preview-title">Apercu CSV</h2>
+          <button id="btn-close-preview" class="btn btn-ghost" type="button">Fermer</button>
+        </div>
+        <div class="table-wrap">
+          <table id="preview-table"></table>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="panel-evaluations">
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <h2>Nouvelle evaluation via gRPC</h2>
+          </div>
+          <form id="eval-form" class="form-stack">
+            <div class="field">
+              <label for="eval-dataset">Dataset</label>
+              <select id="eval-dataset" required></select>
+            </div>
+            <div class="field">
+              <label for="eval-algo">Algorithme (expose par eval-service)</label>
+              <select id="eval-algo" required></select>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="eval-test-size">Part test (<span id="test-size-val">20%</span>)</label>
+                <input id="eval-test-size" type="range" min="0.1" max="0.5" step="0.05" value="0.2" />
+              </div>
+              <div class="field">
+                <label for="eval-seed">Random state</label>
+                <input id="eval-seed" type="number" min="0" max="99999" value="42" />
+              </div>
+            </div>
+            <button id="btn-run-eval" class="btn btn-primary" type="submit">Lancer l'evaluation gRPC</button>
+          </form>
+        </div>
+
+        <div class="card" id="eval-detail-card">
+          <div class="card-header">
+            <h2>Detail de l'evaluation</h2>
+            <a id="btn-download-report" class="btn btn-secondary hidden" href="#" download>Telecharger rapport JSON</a>
+          </div>
+          <div id="eval-detail-body" class="empty">
+            Selectionnez ou lancez une evaluation pour consulter ses metriques et sa matrice de confusion.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Historique et comparaison des runs</h2>
+          <button id="btn-refresh-evals" class="btn btn-ghost" type="button">Actualiser</button>
+        </div>
+        <div id="eval-chart" class="bar-chart"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Dataset</th>
+                <th>Algorithme</th>
+                <th>Metrique</th>
+                <th>Score</th>
+                <th>Split</th>
+                <th>Duree</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="evals-tbody">
+              <tr><td colspan="8" class="empty">Aucune evaluation pour le moment.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="panel-events">
+      <div class="card">
+        <div class="card-header">
+          <h2>Journal des evenements Redis (alert-service)</h2>
+          <div class="toolbar">
+            <select id="event-filter">
+              <option value="">Toutes les severites</option>
+              <option value="alert">Alertes uniquement</option>
+              <option value="warning">Warnings</option>
+              <option value="info">Info</option>
+            </select>
+            <button id="btn-refresh-events" class="btn btn-secondary" type="button">Actualiser</button>
+          </div>
+        </div>
+        <p class="helper-note">
+          Les evenements sont empiles par <code>dataset-api</code> dans la liste Redis <code>mlbench:events</code>
+          (<code>LPUSH</code>) et consommes en continu par <code>alert-service</code> (<code>BRPOP</code>).
+          Tout score inferieur au seuil declenche une alerte <code>LOW_PERFORMANCE_ALERT</code>.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date (UTC)</th>
+                <th>Severite</th>
+                <th>Type</th>
+                <th>Source</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody id="events-tbody">
+              <tr><td colspan="5" class="empty">Aucun evenement recu.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>MLBench — Projet Architecture Distribuee &amp; Cloud (Master MLSD)</span>
+    <span>FastAPI &middot; gRPC &middot; Redis &middot; PostgreSQL &middot; Kubernetes &middot; Istio mTLS</span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

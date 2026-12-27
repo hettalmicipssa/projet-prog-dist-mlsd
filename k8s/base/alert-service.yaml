@@ -30,6 +30,11 @@ spec:
             - name: http
               containerPort: 8001
           env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: DATABASE_URL
             - name: REDIS_URL
               value: redis://redis:6379/0
             - name: REDIS_EVENT_QUEUE

@@ -32,6 +32,11 @@ spec:
           env:
             - name: DATA_DIR
               value: /data
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: DATABASE_URL
             - name: EVAL_GRPC_TARGET
               value: eval-service:50051
             - name: REDIS_URL
@@ -71,7 +76,8 @@ spec:
         - name: tmp
           emptyDir: {}
         - name: data
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: mlbench-data-pvc
 ---
 apiVersion: v1
 kind: Service
