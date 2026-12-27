@@ -6,7 +6,7 @@ os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 from fastapi.testclient import TestClient
 import pytest
 
-from app import grpc_client
+from app import events, grpc_client
 from app.config import settings
 from app.database import Base, engine
 from app.main import app
@@ -21,6 +21,12 @@ def clean_db(tmp_path):
 
 
 def test_run_evaluation_and_download_report(monkeypatch):
+    published = []
+
+    def fake_publish(event_type, payload):
+        published.append((event_type, payload))
+        return True
+
     def fake_evaluate_model(**kwargs):
         assert kwargs["algorithm"] == "random_forest"
         return {
@@ -36,6 +42,7 @@ def test_run_evaluation_and_download_report(monkeypatch):
             "duration_ms": 42.5,
         }
 
+    monkeypatch.setattr(events, "publish_event", fake_publish)
     monkeypatch.setattr(grpc_client, "evaluate_model", fake_evaluate_model)
 
     with TestClient(app) as client:
@@ -55,6 +62,11 @@ def test_run_evaluation_and_download_report(monkeypatch):
         ev = resp.json()
         assert ev["primary_score"] == 0.96
         assert ev["has_report"] is True
+
+        event_types = [t for t, _ in published]
+        assert "DATASET_UPLOADED" in event_types
+        assert "EVALUATION_STARTED" in event_types
+        assert "EVALUATION_COMPLETED" in event_types
 
         report_resp = client.get(f"/api/evaluations/{ev['id']}/report")
         assert report_resp.status_code == 200

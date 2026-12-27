@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session, joinedload
 
-from app import grpc_client
+from app import events, grpc_client
 from app.config import settings
 from app.database import Base, engine, get_db
 from app.models import Dataset, Evaluation
@@ -100,6 +100,16 @@ async def upload_dataset(
     db.add(ds)
     db.commit()
     db.refresh(ds)
+    events.publish_event(
+        "DATASET_UPLOADED",
+        {
+            "dataset_id": ds.id,
+            "name": ds.name,
+            "task_type": ds.task_type,
+            "n_rows": ds.n_rows,
+            "n_cols": ds.n_cols,
+        },
+    )
     return DatasetOut.from_orm_row(ds)
 
 
@@ -122,6 +132,17 @@ def seed_sample_datasets(db: Session = Depends(get_db)):
         )
         db.add(ds)
         db.commit()
+        db.refresh(ds)
+        events.publish_event(
+            "DATASET_UPLOADED",
+            {
+                "dataset_id": ds.id,
+                "name": ds.name,
+                "task_type": ds.task_type,
+                "n_rows": ds.n_rows,
+                "n_cols": ds.n_cols,
+            },
+        )
 
     rows = db.query(Dataset).order_by(Dataset.created_at.desc()).all()
     return [DatasetOut.from_orm_row(r) for r in rows]
@@ -150,11 +171,13 @@ def delete_dataset(dataset_id: int, db: Session = Depends(get_db)):
     ds = db.query(Dataset).options(joinedload(Dataset.evaluations)).filter(Dataset.id == dataset_id).first()
     if not ds:
         raise HTTPException(status_code=404, detail="Dataset introuvable.")
+    ds_name = ds.name
     for ev in ds.evaluations:
         delete_file_if_exists(ev.report_path)
     delete_file_if_exists(ds.file_path)
     db.delete(ds)
     db.commit()
+    events.publish_event("DATASET_DELETED", {"dataset_id": dataset_id, "name": ds_name})
     return None
 
 
@@ -174,6 +197,15 @@ def run_model_evaluation(payload: EvaluationCreate, db: Session = Depends(get_db
         raise HTTPException(status_code=404, detail="Dataset introuvable.")
 
     csv_bytes = read_dataset_bytes(ds.file_path)
+    events.publish_event(
+        "EVALUATION_STARTED",
+        {
+            "dataset_id": ds.id,
+            "dataset_name": ds.name,
+            "algorithm": payload.algorithm,
+            "test_size": payload.test_size,
+        },
+    )
     try:
         result = grpc_client.evaluate_model(
             dataset_name=ds.name,
@@ -237,6 +269,19 @@ def run_model_evaluation(payload: EvaluationCreate, db: Session = Depends(get_db
     db.commit()
     db.refresh(ev)
     ev.dataset = ds
+    events.publish_event(
+        "EVALUATION_COMPLETED",
+        {
+            "evaluation_id": ev.id,
+            "dataset_id": ds.id,
+            "dataset_name": ds.name,
+            "task_type": ev.task_type,
+            "algorithm": ev.algorithm,
+            "primary_metric": ev.primary_metric,
+            "primary_score": ev.primary_score,
+            "duration_ms": ev.duration_ms,
+        },
+    )
     return EvaluationOut.from_orm_row(ev)
 
 
