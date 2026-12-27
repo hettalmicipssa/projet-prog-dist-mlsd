@@ -17,7 +17,7 @@ L'application permet :
 2. de lancer des entrainements et evaluations `scikit-learn` via un microservice dedie en **gRPC** ;
 3. de persister les donnees dans **PostgreSQL** et de sauvegarder les fichiers CSV et rapports JSON sur un **volume persistant Kubernetes (PVC)** ;
 4. de tracer l'activite et declencher des alertes de sous-performance de maniere asynchrone via une **liste d'evenements Redis** ;
-5. d'acceder au tout depuis une interface web derriere une **Gateway Istio en HTTPS** dans un cluster **GKE securise**.
+5. d'acceder au tout depuis une interface web derriere une **Gateway Istio en HTTPS** dans un cluster **Kubernetes securise**.
 
 ---
 
@@ -67,13 +67,13 @@ Choix technique note lors de la conception sur GKE : les volumes `ReadWriteOnce`
 
 > **[CAPTURE A INSERER 4 : Onglet "Evenements & Alertes (Redis)" affichant les evenements et une alerte `LOW_PERFORMANCE_ALERT` en rouge]**
 
-> **[CAPTURE A INSERER 5 : Terminal Cloud Shell montrant le test `redis-cli LPUSH` et la recuperation de l'alerte via `curl -sk https://<IP>/events/alerts`]**
+> **[CAPTURE A INSERER 5 : Terminal montrant le test `redis-cli LPUSH` et la recuperation de l'alerte via `curl -sk https://localhost:8443/events/alerts`]**
 
 ### 3.5 Base de donnees PostgreSQL et Volume Kubernetes (16/20)
 - PostgreSQL 16 deploye en `StatefulSet` avec `volumeClaimTemplates` (2Gi) et identifiants stockes dans un `Secret` Kubernetes (`postgres-secret`), generes dynamiquement au deploiement.
 - Volume persistant `mlbench-data-pvc` (1Gi) monte sur `/data` dans `dataset-api` pour stocker durablement les fichiers CSV uploades et les rapports JSON telechargeables via `/api/evaluations/{id}/report`.
 
-> **[CAPTURE A INSERER 6 : Sortie de `kubectl get pods,svc,pvc,hpa -n mlbench -o wide` montrant les pods `2/2 Running` (conteneur + sidecar Istio) et les deux PVC en etat `Bound`]**
+> **[CAPTURE A INSERER 6 : Sortie de `kubectl get pods,svc,pvc -n mlbench -o wide` montrant les pods `2/2 Running` (conteneur + sidecar Istio) et les deux PVC en etat `Bound`]**
 
 ### 3.6 Securisation du cluster (18/20)
 - **RBAC Kubernetes** : `ServiceAccount` dedie par service (`automountServiceAccountToken: false`), plus `Role`/`RoleBinding` en lecture seule pour `mlbench-observer-sa`. Verification par `kubectl auth can-i`.
@@ -84,15 +84,15 @@ Choix technique note lors de la conception sur GKE : les volumes `ReadWriteOnce`
 - **HTTPS** : terminaison TLS 1.2+ sur la Gateway avec Secret TLS dans `istio-system` et redirection HTTP -> HTTPS.
 - **Durcissement conteneurs & controle securite** : `runAsNonRoot: true`, `readOnlyRootFilesystem: true`, `capabilities.drop: ["ALL"]`, scans **Trivy** (manifests + images) et **Kubescape** (framework NSA) integres dans la CI et dans `scripts/security-audit.sh`.
 
-> **[CAPTURE A INSERER 7 : Sortie de `scripts/verify-cluster.sh` montrant RBAC (`can-i`), absence de token API K8s dans le pod applicatif, redirection HTTP 301 vers HTTPS, et `istioctl x describe pod` confirmant mTLS STRICT]**
+> **[CAPTURE A INSERER 7 : Sortie de `scripts/verify-local-k8s.sh` montrant RBAC (`can-i`), absence de token API K8s dans le pod applicatif, requetes HTTPS TLS sur le port 8443 et `istioctl x describe pod` confirmant mTLS STRICT]**
 
-> **[CAPTURE A INSERER 8 : Resultat des scans de securite Trivy et Kubescape (dans GitHub Actions ou Cloud Shell)]**
+> **[CAPTURE A INSERER 8 : Resultat des scans de securite Trivy et Kubescape dans GitHub Actions]**
 
-### 3.7 Interface Front-end et Deploiement Cloud GKE (20/20)
+### 3.7 Interface Front-end et preparation Cloud (18–20/20)
 - Interface web responsive (`web-ui`) sans dependance externe, affichant l'etat temps reel des microservices, l'apercu des CSV, la matrice de confusion et les alertes Redis.
-- Deploiement sur **Google Kubernetes Engine (GKE)** dans `europe-west1-b` avec Kustomize (`k8s/overlays/gke`), `HorizontalPodAutoscaler` sur `eval-service`, et scripts automatises (`deploy-gke.sh`, `verify-cluster.sh`, `cleanup-gke.sh`).
+- Deploiement complet valide sur cluster Kubernetes local (`kind` + Istio) via Kustomize (`k8s/overlays/local`) et script reproductible (`scripts/deploy-local-k8s.sh`). Un overlay GKE (`k8s/overlays/gke` avec `HorizontalPodAutoscaler`) et le script `scripts/deploy-gke.sh` sont egalement prets dans le depot.
 
-> **[CAPTURE A INSERER 9 : Interface `web-ui` ouverte dans le navigateur sur l'IP externe HTTPS du cluster GKE (onglet Datasets + apercu CSV)]**
+> **[CAPTURE A INSERER 9 : Interface `web-ui` ouverte dans le navigateur (onglet Datasets + apercu CSV)]**
 
 ---
 

@@ -1,0 +1,21 @@
+{
+  "name": "MLBench Kubernetes (Kind + Istio)",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {
+      "version": "latest",
+      "moby": false
+    }
+  },
+  "forwardPorts": [8080, 8443],
+  "portsAttributes": {
+    "8080": {
+      "label": "MLBench Web UI",
+      "onAutoForward": "notify"
+    },
+    "8443": {
+      "label": "MLBench Istio HTTPS",
+      "onAutoForward": "silent"
+    }
+  }
+}

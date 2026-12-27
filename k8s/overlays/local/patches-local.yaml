@@ -1,0 +1,39 @@
+# En cluster local kind (local-path hostPath), fsGroup ne corrige pas toujours les droits root du volume :
+# on ajoute un initContainer d'initialisation uniquement dans l'overlay local.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: mlbench
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: fix-pg-perms
+          image: busybox:1.36
+          command: ["sh", "-c", "mkdir -p /var/lib/postgresql/data/pgdata && chown -R 70:70 /var/lib/postgresql/data"]
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dataset-api
+  namespace: mlbench
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: fix-data-perms
+          image: busybox:1.36
+          command: ["sh", "-c", "mkdir -p /data/datasets /data/reports && chown -R 10001:10001 /data"]
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+          volumeMounts:
+            - name: data
+              mountPath: /data

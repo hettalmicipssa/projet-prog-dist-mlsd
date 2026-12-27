@@ -51,11 +51,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Valider Kustomize (base + overlay GKE)
+      - name: Valider Kustomize (base, local et gke)
         run: |
           kubectl kustomize k8s/base > /tmp/rendered-base.yaml
+          kubectl kustomize k8s/overlays/local > /tmp/rendered-local.yaml
           kubectl kustomize k8s/overlays/gke > /tmp/rendered-gke.yaml
-          wc -l /tmp/rendered-base.yaml /tmp/rendered-gke.yaml
+          wc -l /tmp/rendered-base.yaml /tmp/rendered-local.yaml /tmp/rendered-gke.yaml
 
       - name: Trivy scan manifests Kubernetes
         uses: aquasecurity/trivy-action@v0.36.0

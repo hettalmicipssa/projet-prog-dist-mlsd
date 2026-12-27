@@ -4,6 +4,20 @@ kind: Kustomization
 resources:
   - ../../base
 
+patches:
+  - path: patches-local.yaml
+  # En environnement local/Codespaces, on garde HTTPS sur 443 (pour les tests TLS)
+  # et on autorise aussi HTTP sur 80 afin d'ouvrir l'interface via le port-forward du navigateur.
+  - target:
+      group: networking.istio.io
+      version: v1beta1
+      kind: Gateway
+      name: mlbench-gateway
+      namespace: mlbench
+    patch: |-
+      - op: remove
+        path: /spec/servers/0/tls
+
 images:
   - name: mlbench-dataset-api
     newName: micipssahettal/mlbench-dataset-api
