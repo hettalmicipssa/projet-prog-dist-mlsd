@@ -1,0 +1,60 @@
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: mlbench-gateway
+  namespace: mlbench
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"
+      tls:
+        httpsRedirect: true
+    - port:
+        number: 443
+        name: https
+        protocol: HTTPS
+      tls:
+        mode: SIMPLE
+        credentialName: mlbench-tls-cert
+        minProtocolVersion: TLSV1_2
+      hosts:
+        - "*"
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: mlbench-routes
+  namespace: mlbench
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - mlbench-gateway
+  http:
+    - match:
+        - uri:
+            prefix: /api
+      route:
+        - destination:
+            host: dataset-api.mlbench.svc.cluster.local
+            port:
+              number: 8000
+    - match:
+        - uri:
+            prefix: /events
+      route:
+        - destination:
+            host: alert-service.mlbench.svc.cluster.local
+            port:
+              number: 8001
+    - route:
+        - destination:
+            host: web-ui.mlbench.svc.cluster.local
+            port:
+              number: 8080

@@ -1,0 +1,133 @@
+# Chiffrement mutuel TLS obligatoire entre tous les pods du namespace mlbench
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: mlbench
+spec:
+  mtls:
+    mode: STRICT
+---
+# Politique Zero-Trust par defaut : tout est refuse sauf regles explicites ci-dessous
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: deny-all
+  namespace: mlbench
+spec: {}
+---
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-web-ui
+  namespace: mlbench
+spec:
+  selector:
+    matchLabels:
+      app: web-ui
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/istio-system/sa/istio-ingressgateway-service-account"]
+      to:
+        - operation:
+            methods: ["GET", "HEAD"]
+---
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-dataset-api
+  namespace: mlbench
+spec:
+  selector:
+    matchLabels:
+      app: dataset-api
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/istio-system/sa/istio-ingressgateway-service-account"]
+      to:
+        - operation:
+            methods: ["GET", "POST", "DELETE", "OPTIONS"]
+            paths: ["/api/*"]
+---
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-alert-service
+  namespace: mlbench
+spec:
+  selector:
+    matchLabels:
+      app: alert-service
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/istio-system/sa/istio-ingressgateway-service-account"]
+      to:
+        - operation:
+            methods: ["GET", "OPTIONS"]
+            paths: ["/events", "/events/*"]
+---
+# Seul dataset-api peut invoquer les methodes gRPC de eval-service
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-eval-service-grpc
+  namespace: mlbench
+spec:
+  selector:
+    matchLabels:
+      app: eval-service
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/mlbench/sa/dataset-api-sa"]
+      to:
+        - operation:
+            methods: ["POST"]
+            paths: ["/mlbench.evaluation.ModelEvaluator/*"]
+---
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-postgres
+  namespace: mlbench
+spec:
+  selector:
+    matchLabels:
+      app: postgres
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "cluster.local/ns/mlbench/sa/dataset-api-sa"
+              - "cluster.local/ns/mlbench/sa/alert-service-sa"
+      to:
+        - operation:
+            ports: ["5432"]
+---
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-redis
+  namespace: mlbench
+spec:
+  selector:
+    matchLabels:
+      app: redis
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "cluster.local/ns/mlbench/sa/dataset-api-sa"
+              - "cluster.local/ns/mlbench/sa/alert-service-sa"
+      to:
+        - operation:
+            ports: ["6379"]
