@@ -7,6 +7,9 @@ ENV PATH="/opt/venv/bin:$PATH"
 COPY services/dataset-api/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+COPY proto ./proto
+RUN python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. proto/evaluation.proto
+
 FROM python:3.12-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -21,6 +24,7 @@ RUN groupadd -g 10001 appgroup && \
 
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder /build/proto ./proto
 COPY services/dataset-api/app ./app
 
 USER 10001

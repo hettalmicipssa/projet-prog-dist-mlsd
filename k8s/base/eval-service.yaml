@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eval-service
+  namespace: mlbench
+  labels:
+    app: eval-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: eval-service
+  template:
+    metadata:
+      labels:
+        app: eval-service
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: eval-service
+          image: mlbench-eval-service:v1.0.0
+          imagePullPolicy: Always
+          ports:
+            - name: grpc
+              containerPort: 50051
+            - name: http-health
+              containerPort: 8081
+          env:
+            - name: GRPC_PORT
+              value: "50051"
+            - name: HEALTH_PORT
+              value: "8081"
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 768Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http-health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http-health
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: eval-service
+  namespace: mlbench
+  labels:
+    app: eval-service
+spec:
+  type: ClusterIP
+  selector:
+    app: eval-service
+  ports:
+    - name: grpc
+      appProtocol: grpc
+      port: 50051
+      targetPort: grpc

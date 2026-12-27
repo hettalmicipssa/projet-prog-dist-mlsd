@@ -1,7 +1,8 @@
 import csv
 import io
+import json
 from pathlib import Path
-from typing import List, Tuple
+from typing import Dict, List, Tuple
 import uuid
 
 
@@ -45,6 +46,13 @@ def save_dataset_file(base_dir: str, content: bytes) -> str:
     return str(path)
 
 
+def save_report_file(base_dir: str, evaluation_id: int, report_data: Dict) -> str:
+    _, reports_dir = ensure_dirs(base_dir)
+    path = reports_dir / f"evaluation_{evaluation_id}.json"
+    path.write_text(json.dumps(report_data, indent=2, ensure_ascii=False), encoding="utf-8")
+    return str(path)
+
+
 def read_dataset_preview(file_path: str, limit: int = 10) -> Tuple[List[str], List[dict]]:
     text = Path(file_path).read_text(encoding="utf-8-sig")
     reader = csv.DictReader(io.StringIO(text))
@@ -62,6 +70,8 @@ def read_dataset_bytes(file_path: str) -> bytes:
 
 
 def delete_file_if_exists(file_path: str) -> None:
+    if not file_path:
+        return
     path = Path(file_path)
     if path.exists():
         path.unlink()

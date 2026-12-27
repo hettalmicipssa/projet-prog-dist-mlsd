@@ -32,6 +32,8 @@ spec:
           env:
             - name: DATA_DIR
               value: /data
+            - name: EVAL_GRPC_TARGET
+              value: eval-service:50051
           resources:
             requests:
               cpu: 100m

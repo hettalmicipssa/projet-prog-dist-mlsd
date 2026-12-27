@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package mlbench.evaluation;
+
+service ModelEvaluator {
+  rpc EvaluateModel (EvalRequest) returns (EvalResponse);
+  rpc ListAlgorithms (Empty) returns (AlgorithmList);
+  rpc HealthCheck (Empty) returns (HealthResponse);
+}
+
+message Empty {}
+
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+}
+
+message AlgorithmInfo {
+  string name = 1;
+  string task_type = 2;
+  string label = 3;
+}
+
+message AlgorithmList {
+  repeated AlgorithmInfo algorithms = 1;
+}
+
+message EvalRequest {
+  string dataset_name = 1;
+  string task_type = 2;
+  string target_column = 3;
+  string algorithm = 4;
+  double test_size = 5;
+  int32 random_state = 6;
+  bytes csv_content = 7;
+}
+
+message EvalResponse {
+  bool success = 1;
+  string error_message = 2;
+  string algorithm = 3;
+  string task_type = 4;
+  double primary_score = 5;
+  string primary_metric = 6;
+  map<string, double> metrics = 7;
+  string confusion_matrix_json = 8;
+  string labels_json = 9;
+  int32 train_samples = 10;
+  int32 test_samples = 11;
+  double duration_ms = 12;
+}
