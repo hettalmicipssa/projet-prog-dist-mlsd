@@ -19,10 +19,10 @@ def _make_iris_like_csv() -> bytes:
     for label, (sl, sw, pl, pw) in centers.items():
         for _ in range(50):
             writer.writerow([
-                round(sl + rng.gauss(0, 0.35), 2),
-                round(sw + rng.gauss(0, 0.30), 2),
-                round(pl + rng.gauss(0, 0.40), 2),
-                round(pw + rng.gauss(0, 0.22), 2),
+                round(sl + rng.gauss(0, 0.48), 2),
+                round(sw + rng.gauss(0, 0.38), 2),
+                round(pl + rng.gauss(0, 0.58), 2),
+                round(pw + rng.gauss(0, 0.35), 2),
                 label,
             ])
     return buf.getvalue().encode("utf-8")
