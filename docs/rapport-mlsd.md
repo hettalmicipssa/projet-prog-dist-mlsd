@@ -2,7 +2,7 @@
 
 - **Etudiant** : Micipssa Hettal
 - **Formation** : Master MLSD
-- **Depot GitHub** : `https://github.com/hettalmicipssa-boop/projet-prog-dist-mlsd`
+- **Depot GitHub** : `https://github.com/hettalmicipssa/projet-prog-dist-mlsd`
 - **Images Docker Hub** : `https://hub.docker.com/u/micipssahettal`
 - **Date** : Decembre 2026 / Janvier 2027
 

@@ -101,7 +101,7 @@ A chaque push sur `main`, GitHub Actions lance les tests unitaires + gRPC, audit
 Depuis Google Cloud Shell :
 
 ```bash
-git clone https://github.com/hettalmicipssa-boop/projet-prog-dist-mlsd.git
+git clone https://github.com/hettalmicipssa/projet-prog-dist-mlsd.git
 cd projet-prog-dist-mlsd
 
 export PROJECT_ID="<votre-project-id-gcp>"
