@@ -6,14 +6,14 @@ resources:
 
 images:
   - name: mlbench-dataset-api
-    newName: hettalmicipssa/mlbench-dataset-api
+    newName: micipssahettal/mlbench-dataset-api
     newTag: v1.0.0
   - name: mlbench-eval-service
-    newName: hettalmicipssa/mlbench-eval-service
+    newName: micipssahettal/mlbench-eval-service
     newTag: v1.0.0
   - name: mlbench-alert-service
-    newName: hettalmicipssa/mlbench-alert-service
+    newName: micipssahettal/mlbench-alert-service
     newTag: v1.0.0
   - name: mlbench-web-ui
-    newName: hettalmicipssa/mlbench-web-ui
+    newName: micipssahettal/mlbench-web-ui
     newTag: v1.0.0

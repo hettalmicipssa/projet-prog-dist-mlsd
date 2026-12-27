@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Audit de securite des manifests Kubernetes et images Docker (Trivy + Kubescape)
-DOCKERHUB_USER="${DOCKERHUB_USER:-hettalmicipssa}"
+DOCKERHUB_USER="${DOCKERHUB_USER:-micipssahettal}"
 IMAGE_TAG="${IMAGE_TAG:-v1.0.0}"
 
 echo "=== Audit IaC Kubernetes avec Trivy ==="

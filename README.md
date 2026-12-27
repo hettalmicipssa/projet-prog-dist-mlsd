@@ -105,7 +105,7 @@ git clone https://github.com/hettalmicipssa-boop/projet-prog-dist-mlsd.git
 cd projet-prog-dist-mlsd
 
 export PROJECT_ID="<votre-project-id-gcp>"
-export DOCKERHUB_USER="<votre-utilisateur-dockerhub>"
+export DOCKERHUB_USER="micipssahettal"
 export ZONE="europe-west1-b"
 
 bash scripts/deploy-gke.sh

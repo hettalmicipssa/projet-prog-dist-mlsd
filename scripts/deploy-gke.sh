@@ -6,7 +6,7 @@ PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null || true)
 ZONE="${ZONE:-europe-west1-b}"
 CLUSTER_NAME="${CLUSTER_NAME:-mlbench-gke}"
 ISTIO_VERSION="${ISTIO_VERSION:-1.24.2}"
-DOCKERHUB_USER="${DOCKERHUB_USER:-hettalmicipssa}"
+DOCKERHUB_USER="${DOCKERHUB_USER:-micipssahettal}"
 IMAGE_TAG="${IMAGE_TAG:-v1.0.0}"
 
 if [ -z "$PROJECT_ID" ]; then
@@ -78,7 +78,7 @@ bash scripts/generate-tls.sh ./certs "mlbench.local" "$GATEWAY_IP"
 echo "==> Application des manifests Kustomize (overlay GKE, images ${DOCKERHUB_USER}/*:${IMAGE_TAG})..."
 TMP_DIR="$(mktemp -d)"
 cp -r k8s "$TMP_DIR/k8s"
-sed -i "s|hettalmicipssa/|${DOCKERHUB_USER}/|g; s|newTag: v1.0.0|newTag: ${IMAGE_TAG}|g" "$TMP_DIR/k8s/overlays/gke/kustomization.yaml"
+sed -i "s|micipssahettal/|${DOCKERHUB_USER}/|g; s|newTag: v1.0.0|newTag: ${IMAGE_TAG}|g" "$TMP_DIR/k8s/overlays/gke/kustomization.yaml"
 kubectl apply -k "$TMP_DIR/k8s/overlays/gke"
 rm -rf "$TMP_DIR"
 
