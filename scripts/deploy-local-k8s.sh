@@ -41,23 +41,31 @@ else
 fi
 
 # Pre-telechargement via le daemon Docker (evite les limites anonymes Docker Hub dans kind/Codespaces)
+# On importe directement via ctr --platform linux/amd64 pour eviter le bug --all-platforms de kind sur Docker 27+
 IMAGES=(
   "docker.io/istio/pilot:${ISTIO_VERSION}"
   "docker.io/istio/proxyv2:${ISTIO_VERSION}"
-  "postgres:16.6-alpine"
-  "redis:7.4-alpine"
-  "busybox:1.36"
-  "${DOCKERHUB_USER}/mlbench-dataset-api:${IMAGE_TAG}"
-  "${DOCKERHUB_USER}/mlbench-eval-service:${IMAGE_TAG}"
-  "${DOCKERHUB_USER}/mlbench-alert-service:${IMAGE_TAG}"
-  "${DOCKERHUB_USER}/mlbench-web-ui:${IMAGE_TAG}"
+  "docker.io/library/postgres:16.6-alpine"
+  "docker.io/library/redis:7.4-alpine"
+  "docker.io/library/busybox:1.36"
+  "docker.io/${DOCKERHUB_USER}/mlbench-dataset-api:${IMAGE_TAG}"
+  "docker.io/${DOCKERHUB_USER}/mlbench-eval-service:${IMAGE_TAG}"
+  "docker.io/${DOCKERHUB_USER}/mlbench-alert-service:${IMAGE_TAG}"
+  "docker.io/${DOCKERHUB_USER}/mlbench-web-ui:${IMAGE_TAG}"
 )
 
-echo "==> Pre-telechargement et chargement des images dans kind..."
+load_into_kind() {
+  local img="$1"
+  echo "  -> pull + import kind : ${img}"
+  docker pull --platform linux/amd64 "$img" >/dev/null
+  if ! (docker save --platform linux/amd64 "$img" 2>/dev/null | docker exec -i "${CLUSTER_NAME}-control-plane" ctr --namespace=k8s.io images import --platform linux/amd64 - >/dev/null); then
+    docker save "$img" | docker exec -i "${CLUSTER_NAME}-control-plane" ctr --namespace=k8s.io images import --platform linux/amd64 - >/dev/null
+  fi
+}
+
+echo "==> Pre-telechargement et import des images (linux/amd64) dans kind..."
 for img in "${IMAGES[@]}"; do
-  echo "  -> pull + load : ${img}"
-  docker pull "$img"
-  kind load docker-image "$img" --name "$CLUSTER_NAME"
+  load_into_kind "$img"
 done
 
 echo "==> Installation d'Istio Service Mesh (profil default)..."
