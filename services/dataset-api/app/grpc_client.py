@@ -1,4 +1,7 @@
+import os
 from typing import Dict, List
+
+os.environ.setdefault("GRPC_DNS_RESOLVER", "native")
 
 import grpc
 
