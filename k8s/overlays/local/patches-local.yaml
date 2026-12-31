@@ -1,5 +1,6 @@
 # En cluster local kind (local-path hostPath), fsGroup ne corrige pas toujours les droits root du volume :
-# on ajoute un initContainer d'initialisation uniquement dans l'overlay local.
+# on ajoute un initContainer d'initialisation uniquement dans l'overlay local,
+# et on passe imagePullPolicy a IfNotPresent pour utiliser les images prechargees dans kind.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -11,6 +12,7 @@ spec:
       initContainers:
         - name: fix-pg-perms
           image: busybox:1.36
+          imagePullPolicy: IfNotPresent
           command: ["sh", "-c", "mkdir -p /var/lib/postgresql/data/pgdata && chown -R 70:70 /var/lib/postgresql/data"]
           securityContext:
             runAsUser: 0
@@ -18,6 +20,21 @@ spec:
           volumeMounts:
             - name: postgres-data
               mountPath: /var/lib/postgresql/data
+      containers:
+        - name: postgres
+          imagePullPolicy: IfNotPresent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: mlbench
+spec:
+  template:
+    spec:
+      containers:
+        - name: redis
+          imagePullPolicy: IfNotPresent
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -30,6 +47,7 @@ spec:
       initContainers:
         - name: fix-data-perms
           image: busybox:1.36
+          imagePullPolicy: IfNotPresent
           command: ["sh", "-c", "mkdir -p /data/datasets /data/reports && chown -R 10001:10001 /data"]
           securityContext:
             runAsUser: 0
@@ -37,3 +55,42 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+      containers:
+        - name: dataset-api
+          imagePullPolicy: IfNotPresent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eval-service
+  namespace: mlbench
+spec:
+  template:
+    spec:
+      containers:
+        - name: eval-service
+          imagePullPolicy: IfNotPresent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert-service
+  namespace: mlbench
+spec:
+  template:
+    spec:
+      containers:
+        - name: alert-service
+          imagePullPolicy: IfNotPresent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-ui
+  namespace: mlbench
+spec:
+  template:
+    spec:
+      containers:
+        - name: web-ui
+          imagePullPolicy: IfNotPresent

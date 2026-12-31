@@ -6,6 +6,8 @@ set -euo pipefail
 CLUSTER_NAME="${CLUSTER_NAME:-mlbench-local}"
 ISTIO_VERSION="${ISTIO_VERSION:-1.24.2}"
 KIND_VERSION="${KIND_VERSION:-v0.25.0}"
+DOCKERHUB_USER="${DOCKERHUB_USER:-micipssahettal}"
+IMAGE_TAG="${IMAGE_TAG:-v1.0.0}"
 
 mkdir -p "$HOME/.local/bin"
 export PATH="$HOME/.local/bin:$PATH"
@@ -38,8 +40,30 @@ else
   kubectl config use-context "kind-${CLUSTER_NAME}"
 fi
 
+# Pre-telechargement via le daemon Docker (evite les limites anonymes Docker Hub dans kind/Codespaces)
+IMAGES=(
+  "docker.io/istio/pilot:${ISTIO_VERSION}"
+  "docker.io/istio/proxyv2:${ISTIO_VERSION}"
+  "postgres:16.6-alpine"
+  "redis:7.4-alpine"
+  "busybox:1.36"
+  "${DOCKERHUB_USER}/mlbench-dataset-api:${IMAGE_TAG}"
+  "${DOCKERHUB_USER}/mlbench-eval-service:${IMAGE_TAG}"
+  "${DOCKERHUB_USER}/mlbench-alert-service:${IMAGE_TAG}"
+  "${DOCKERHUB_USER}/mlbench-web-ui:${IMAGE_TAG}"
+)
+
+echo "==> Pre-telechargement et chargement des images dans kind..."
+for img in "${IMAGES[@]}"; do
+  echo "  -> pull + load : ${img}"
+  docker pull "$img"
+  kind load docker-image "$img" --name "$CLUSTER_NAME"
+done
+
 echo "==> Installation d'Istio Service Mesh (profil default)..."
-istioctl install --set profile=default -y
+kubectl -n istio-system delete pod -l app=istiod --ignore-not-found >/dev/null 2>&1 || true
+kubectl -n istio-system delete pod -l app=istio-ingressgateway --ignore-not-found >/dev/null 2>&1 || true
+istioctl install --set profile=default --set values.global.imagePullPolicy=IfNotPresent -y
 kubectl -n istio-system rollout status deployment/istiod --timeout=180s
 kubectl -n istio-system rollout status deployment/istio-ingressgateway --timeout=180s
 
@@ -67,8 +91,8 @@ kubectl -n mlbench rollout status statefulset/postgres --timeout=240s
 kubectl -n mlbench rollout status deployment/redis --timeout=180s
 kubectl -n mlbench rollout status deployment/eval-service --timeout=240s
 kubectl -n mlbench rollout status deployment/dataset-api --timeout=240s
-kubectl -n mlbench rollout status deployment/alert-service --timeout=180s
-kubectl -n mlbench rollout status deployment/web-ui --timeout=180s
+kubectl -n mlbench rollout status deployment/alert-service --timeout=240s
+kubectl -n mlbench rollout status deployment/web-ui --timeout=240s
 
 # Redirection des ports de la Gateway Istio en arriere-plan (HTTP 8080 + HTTPS 8443)
 pkill -f "port-forward svc/istio-ingressgateway" 2>/dev/null || true
